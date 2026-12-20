@@ -1,0 +1,3 @@
+# Pure Python 3.12 stdlib handles PDF generation, HMAC, JSONL locking, and HTTP server.
+# Optional dev testing tool:
+pytest>=8.0.0

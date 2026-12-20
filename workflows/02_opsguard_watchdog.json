@@ -1,0 +1,41 @@
+{
+  "id": "OpsGuardWatch001",
+  "name": "OpsGuard - SQL 48h Follow-Up Watchdog",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 1 }] } },
+      "id": "og-watch-trig",
+      "name": "Every 1 Hour Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 260]
+    },
+    {
+      "parameters": {
+        "command": "python3 \"/mnt/c/Users/Admin/.gemini/antigravity/scratch/opsguard-n8n-sql/scripts/followup_watchdog.py\""
+      },
+      "id": "og-watch-exec",
+      "name": "Run SQL Watchdog",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [480, 260]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = String($input.first().json.stdout || '{}').trim();\nreturn [{ json: JSON.parse(raw) }];"
+      },
+      "id": "og-watch-parse",
+      "name": "Parse Watchdog Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 260]
+    }
+  ],
+  "connections": {
+    "Every 1 Hour Schedule": { "main": [[{ "node": "Run SQL Watchdog", "type": "main", "index": 0 }]] },
+    "Run SQL Watchdog": { "main": [[{ "node": "Parse Watchdog Summary", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "opsguard-watch-v1"
+}

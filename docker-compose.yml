@@ -1,0 +1,43 @@
+services:
+  opsguard-portal:
+    build: .
+    container_name: opsguard-portal
+    env_file:
+      - .env
+    environment:
+      - PORT=8788
+      - N8N_PORT=5678
+      - OPSGUARD_SQLITE_MODE=WAL
+    ports:
+      - "127.0.0.1:8788:8788"
+    volumes:
+      - ./data:/app/data
+      - ./clients:/app/clients
+      - ./dropzone:/app/dropzone
+    restart: unless-stopped
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: opsguard-n8n
+    env_file:
+      - .env
+    environment:
+      - NODES_EXCLUDE=[]
+      - NODE_FUNCTION_ALLOW_BUILTIN=*
+      - NODE_FUNCTION_ALLOW_EXTERNAL=*
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - GENERIC_TIMEZONE=Asia/Kolkata
+      - N8N_PORT=5678
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./workflows:/workflows:ro
+      - ./scripts:/app/scripts:ro
+      - ./data:/app/data
+      - ./clients:/app/clients
+      - ./dropzone:/app/dropzone
+    restart: unless-stopped
+
+volumes:
+  n8n_data:

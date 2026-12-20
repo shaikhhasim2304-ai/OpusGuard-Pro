@@ -1,0 +1,41 @@
+{
+  "id": "OpsGuardImap0001",
+  "name": "OpsGuard - IMAP Reply Stop-Switch",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "minutes", "minutesInterval": 10 }] } },
+      "id": "og-imap-trig",
+      "name": "Every 10 Min Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 260]
+    },
+    {
+      "parameters": {
+        "command": "python3 \"/mnt/c/Users/Admin/.gemini/antigravity/scratch/opsguard-n8n-sql/scripts/imap_watcher.py\""
+      },
+      "id": "og-imap-exec",
+      "name": "Scan Gmail Replies (IMAP)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [480, 260]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = String($input.first().json.stdout || '{}').trim();\nreturn [{ json: JSON.parse(raw) }];"
+      },
+      "id": "og-imap-parse",
+      "name": "Parse IMAP Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 260]
+    }
+  ],
+  "connections": {
+    "Every 10 Min Schedule": { "main": [[{ "node": "Scan Gmail Replies (IMAP)", "type": "main", "index": 0 }]] },
+    "Scan Gmail Replies (IMAP)": { "main": [[{ "node": "Parse IMAP Summary", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "opsguard-imap-v1"
+}

@@ -1,0 +1,119 @@
+{
+  "id": "OpsGuardMain0001",
+  "name": "OpsGuard - Main HMAC, SQL, Quote Guard & PDF Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "opsguard-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "og-webhook-in",
+      "name": "Webhook OpsGuard Intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "webhookId": "opsguard-intake-webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nfunction canonicalStringify(val) {\n  if (Array.isArray(val)) return '[' + val.map(canonicalStringify).join(',') + ']';\n  if (val && typeof val === 'object') {\n    return '{' + Object.keys(val).sort().map(k => JSON.stringify(k) + ':' + canonicalStringify(val[k])).join(',') + '}';\n  }\n  return JSON.stringify(val);\n}\nconst item = $input.first().json;\nconst headers = item.headers || {};\nconst body = item.body !== undefined ? item.body : item;\nconst secret = (typeof $env !== 'undefined' && $env.AUTOONBOARD_HMAC_SECRET) ? String($env.AUTOONBOARD_HMAC_SECRET) : 'autoonboard-dev-hmac-secret-change-in-prod';\nconst sigHeader = String(headers['x-signature-256'] || headers['X-Signature-256'] || '').trim();\n\nlet authorized = false;\nif (sigHeader) {\n  const provided = sigHeader.toLowerCase().startsWith('sha256=') ? sigHeader.slice(7) : sigHeader;\n  const rawPayload = canonicalStringify(body);\n  const expected = crypto.createHmac('sha256', secret).update(rawPayload, 'utf8').digest('hex');\n  if (provided.length === expected.length) {\n    authorized = crypto.timingSafeEqual(Buffer.from(provided.toLowerCase()), Buffer.from(expected.toLowerCase()));\n  }\n}\n\nconst leadB64 = Buffer.from(JSON.stringify(body), 'utf8').toString('base64');\nreturn [{ json: { authorized, lead: body, lead_b64: leadB64 } }];"
+      },
+      "id": "og-hmac-verify",
+      "name": "Verify HMAC-SHA256 & Encode",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "og-cond-auth",
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "og-if-auth",
+      "name": "HMAC Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'HTTP 401: Invalid or missing X-Signature-256 HMAC' }) }}",
+        "options": { "responseCode": 401 }
+      },
+      "id": "og-resp-401",
+      "name": "Respond 401 Unauthorized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [940, 440]
+    },
+    {
+      "parameters": {
+        "command": "=python3 \"/mnt/c/Users/Admin/.gemini/antigravity/scratch/opsguard-n8n-sql/scripts/generate_proposal.py\" --source n8n-opsguard-webhook --input-b64 {{ $json.lead_b64 }}"
+      },
+      "id": "og-exec-engine",
+      "name": "Execute OpsGuard SQL & PDF Engine",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [940, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = String($input.first().json.stdout || '{}').trim();\nreturn [{ json: JSON.parse(raw) }];"
+      },
+      "id": "og-parse-res",
+      "name": "Parse OpsGuard Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1180, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "og-resp-200",
+      "name": "Respond 200 OpsGuard",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1420, 200]
+    }
+  ],
+  "connections": {
+    "Webhook OpsGuard Intake": { "main": [[{ "node": "Verify HMAC-SHA256 & Encode", "type": "main", "index": 0 }]] },
+    "Verify HMAC-SHA256 & Encode": { "main": [[{ "node": "HMAC Valid?", "type": "main", "index": 0 }]] },
+    "HMAC Valid?": {
+      "main": [
+        [{ "node": "Execute OpsGuard SQL & PDF Engine", "type": "main", "index": 0 }],
+        [{ "node": "Respond 401 Unauthorized", "type": "main", "index": 0 }]
+      ]
+    },
+    "Execute OpsGuard SQL & PDF Engine": { "main": [[{ "node": "Parse OpsGuard Result", "type": "main", "index": 0 }]] },
+    "Parse OpsGuard Result": { "main": [[{ "node": "Respond 200 OpsGuard", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "opsguard-main-v1"
+}

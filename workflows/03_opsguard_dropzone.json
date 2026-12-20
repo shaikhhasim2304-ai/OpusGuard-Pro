@@ -1,0 +1,46 @@
+{
+  "id": "OpsGuardDrop0001",
+  "name": "OpsGuard - Local Dropzone Batch Watcher",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerOn": "folder",
+        "path": "/mnt/c/Users/Admin/.gemini/antigravity/scratch/opsguard-n8n-sql/dropzone",
+        "events": ["add", "change"],
+        "options": {}
+      },
+      "id": "og-drop-trig",
+      "name": "Watch OpsGuard Dropzone",
+      "type": "n8n-nodes-base.localFileTrigger",
+      "typeVersion": 1,
+      "position": [220, 260]
+    },
+    {
+      "parameters": {
+        "command": "python3 \"/mnt/c/Users/Admin/.gemini/antigravity/scratch/opsguard-n8n-sql/scripts/dropzone_processor.py\""
+      },
+      "id": "og-drop-exec",
+      "name": "Run Dropzone Processor",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [480, 260]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = String($input.first().json.stdout || '{}').trim();\nreturn [{ json: JSON.parse(raw) }];"
+      },
+      "id": "og-drop-parse",
+      "name": "Parse Dropzone Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 260]
+    }
+  ],
+  "connections": {
+    "Watch OpsGuard Dropzone": { "main": [[{ "node": "Run Dropzone Processor", "type": "main", "index": 0 }]] },
+    "Run Dropzone Processor": { "main": [[{ "node": "Parse Dropzone Summary", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "opsguard-drop-v1"
+}

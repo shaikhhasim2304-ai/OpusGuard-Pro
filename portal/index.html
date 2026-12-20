@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpusGuard Pro — n8n + SQL Production Command Center</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #162033;
+      --border: #243249;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(circle at top right, #16233d, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: rgba(11, 17, 32, 0.9);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(8px);
+    }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.2px; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .pill.online { border-color: rgba(34,197,94,0.45); color: #86efac; background: rgba(34,197,94,0.12); }
+    .pill.offline { border-color: rgba(239,68,68,0.45); color: #fca5a5; background: rgba(239,68,68,0.12); }
+    .pill.sql { border-color: rgba(56,189,248,0.45); color: #7dd3fc; background: rgba(56,189,248,0.12); }
+    main { padding: 20px 24px 40px; max-width: 1460px; margin: 0 auto; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .kpi .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; }
+    .kpi .val { font-size: 24px; font-weight: 700; margin-top: 6px; }
+    .kpi .sub { color: var(--muted); font-size: 11px; margin-top: 3px; }
+    .layout { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .panel h2 { margin: 0 0 12px; font-size: 15px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+    input, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0d1526;
+      color: var(--text);
+      font-size: 13px;
+    }
+    textarea { min-height: 68px; resize: vertical; }
+    .btn-stack { display: grid; gap: 8px; margin-top: 14px; }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--card);
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.92; }
+    button:active { transform: translateY(1px); }
+    .btn-primary { background: #0284c7; border-color: #38bdf8; }
+    .btn-danger { background: #7f1d1d; border-color: #ef4444; }
+    .btn-amber { background: #78350f; border-color: #f59e0b; }
+    .btn-green { background: #14532d; border-color: #22c55e; }
+    .btn-sm { padding: 5px 9px; font-size: 11px; }
+    #output {
+      margin-top: 12px;
+      background: #080d18;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11px;
+      white-space: pre-wrap;
+      max-height: 210px;
+      overflow-y: auto;
+      color: #cbd5e1;
+    }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
+    .tab-btn { background: var(--card); }
+    .tab-btn.active { background: #0369a1; border-color: #38bdf8; }
+    .spacer { flex: 1; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th {
+      text-align: left;
+      padding: 9px 8px;
+      color: var(--muted);
+      font-size: 11px;
+      border-bottom: 1px solid var(--border);
+      text-transform: uppercase;
+    }
+    td { padding: 10px 8px; border-bottom: 1px solid #1b273b; vertical-align: top; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .b-ONBOARDED { background: rgba(56,189,248,0.16); color: #7dd3fc; }
+    .b-AWAITING_APPROVAL { background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .b-FOLLOWUP_SENT { background: rgba(167,139,250,0.2); color: #c4b5fd; }
+    .b-REPLIED { background: rgba(34,197,94,0.18); color: #86efac; }
+    .b-PENDING { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .b-RESOLVED { background: rgba(34,197,94,0.18); color: #86efac; }
+    .b-EXHAUSTED { background: rgba(239,68,68,0.35); color: #fecaca; }
+    .clamp-tag { color: #fcd34d; font-size: 10.5px; font-weight: 600; }
+    .link { color: #38bdf8; text-decoration: none; font-size: 12px; display: inline-block; margin-right: 8px; }
+    .muted { color: var(--muted); font-size: 11px; }
+    .hidden { display: none; }
+    .actions-col { display: flex; flex-direction: column; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>OpusGuard Pro — n8n + SQL Production Command Center</h1>
+      <p>ACID SQLite Constraints · Quote Guardrail · Approval Gate · DLQ Replay · IMAP Stop-Switch · ROI Telemetry</p>
+    </div>
+    <div class="badges">
+      <span id="dbBadge" class="pill sql">SQLite: loading...</span>
+      <span id="n8nBadge" class="pill offline">n8n: checking...</span>
+      <a class="pill" href="http://localhost:5678/workflow/OpsGuardMain0001" target="_blank">Open n8n Canvas</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpi-grid">
+      <div class="kpi"><div class="label">SQL Leads</div><div id="kTotal" class="val">0</div><div id="kTurn" class="sub">Avg turnaround: 0 ms</div></div>
+      <div class="kpi"><div class="label">Est. Hours Saved</div><div id="kHours" class="val">0h</div><div class="sub">~27 min/lead automated</div></div>
+      <div class="kpi"><div class="label">Pending Approvals</div><div id="kApproval" class="val" style="color:var(--amber)">0</div><div class="sub">Deals >= $1,000 gated</div></div>
+      <div class="kpi"><div class="label">DLQ Jobs (Open/Fixed)</div><div id="kDlq" class="val" style="color:var(--red)">0 / 0</div><div class="sub">Zero silent failures</div></div>
+      <div class="kpi"><div class="label">Blocked 401 / Dupes</div><div id="kBlocked" class="val" style="color:var(--purple)">0 / 0</div><div class="sub">HMAC + UNIQUE guard</div></div>
+      <div class="kpi"><div class="label">Quotes Clamped</div><div id="kClamped" class="val" style="color:var(--green)">0</div><div id="kPipe" class="sub">Pipeline: $0</div></div>
+    </section>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Lead Intake & Ops Controls</h2>
+        <label>Client Full Name</label>
+        <input id="fName" value="Rohan Deshmukh" />
+        <label>Company Name</label>
+        <input id="fCompany" value="Apex Industrial Systems" />
+        <label>Client Email</label>
+        <input id="fEmail" value="opsguard-demo@apex.local" />
+        <label>Automation Requirement</label>
+        <textarea id="fService">Invoice Reconciliation & n8n SQL Pipeline</textarea>
+        <label>Budget Range (USD &gt;= $1,000 triggers Approval Gate)</label>
+        <input id="fBudget" value="$1200 - $1800" />
+        <div class="btn-stack">
+          <button class="btn-primary" onclick="submitLead(false, false)">Submit Lead (HMAC Signed)</button>
+          <button class="btn-danger" onclick="submitLead(true, false)">Test Tampered HMAC (401)</button>
+          <button class="btn-amber" onclick="submitLead(false, true)">Simulate SMTP Failure → DLQ</button>
+          <button onclick="callAction('/api/watchdog', {min_age_seconds: 5})">Run Watchdog (5s Demo)</button>
+          <button onclick="callAction('/api/imap-sync', {lookback_days: 7})">Sync Gmail Replies (IMAP)</button>
+          <button onclick="callAction('/api/dropzone', {})">Scan Local Dropzone</button>
+        </div>
+        <div id="output">Ready. Click an action above to exercise OpusGuard Pro live.</div>
+      </section>
+
+      <section class="panel">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="leads" onclick="switchTab('leads')">SQL Leads (<span id="tLeads">0</span>)</button>
+          <button class="tab-btn" data-tab="dlq" onclick="switchTab('dlq')">DLQ Jobs (<span id="tDlq">0</span>)</button>
+          <button class="tab-btn" data-tab="events" onclick="switchTab('events')">Audit Events (<span id="tEvents">0</span>)</button>
+          <span class="spacer"></span>
+          <button class="btn-sm" onclick="refreshState()">Refresh</button>
+        </div>
+
+        <div id="tab-leads">
+          <table>
+            <thead><tr><th>Lead / Company</th><th>Quote / Guardrail</th><th>Status</th><th>Docs</th><th>Actions</th></tr></thead>
+            <tbody id="leadsBody"></tbody>
+          </table>
+        </div>
+
+        <div id="tab-dlq" class="hidden">
+          <div style="margin-bottom:10px;text-align:right">
+            <button class="btn-sm btn-green" onclick="callAction('/api/dlq/replay', {all: true})">Replay All Pending</button>
+          </div>
+          <table>
+            <thead><tr><th>ID / Type</th><th>Lead</th><th>Error / Attempts</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody id="dlqBody"></tbody>
+          </table>
+        </div>
+
+        <div id="tab-events" class="hidden">
+          <table>
+            <thead><tr><th>Time</th><th>Event</th><th>Lead</th><th>HTTP</th><th>Detail</th></tr></thead>
+            <tbody id="eventsBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const logOut = (obj) => { document.getElementById('output').textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2); };
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      ['leads','dlq','events'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== name));
+    }
+
+    async function callAction(url, payload) {
+      logOut(`Calling ${url} ...`);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload || {})
+        });
+        const data = await res.json();
+        logOut(data);
+      } catch (err) {
+        logOut({ ok: false, error: String(err) });
+      }
+      await refreshState();
+    }
+
+    async function submitLead(tamper, simSmtp) {
+      const payload = {
+        _mode: 'auto',
+        _tamper_hmac: tamper,
+        _simulate_smtp_error: simSmtp,
+        client_name: document.getElementById('fName').value.trim(),
+        company: document.getElementById('fCompany').value.trim(),
+        email: document.getElementById('fEmail').value.trim(),
+        service_needed: document.getElementById('fService').value.trim(),
+        budget_range: document.getElementById('fBudget').value.trim()
+      };
+      await callAction('/api/submit', payload);
+    }
+
+    async function refreshState() {
+      const res = await fetch('/api/state');
+      const d = await res.json();
+      const n8n = document.getElementById('n8nBadge');
+      n8n.textContent = d.n8n_online ? 'n8n Self-Hosted: ONLINE (:5678)' : 'n8n: OFFLINE (local SQL fallback)';
+      n8n.className = 'pill ' + (d.n8n_online ? 'online' : 'offline');
+      document.getElementById('dbBadge').textContent = `SQLite: ${d.db_path}`;
+
+      const m = d.metrics || {};
+      document.getElementById('kTotal').textContent = m.total_leads ?? 0;
+      document.getElementById('kTurn').textContent = `Avg turnaround: ${m.avg_turnaround_ms ?? 0} ms`;
+      document.getElementById('kHours').textContent = `${m.estimated_hours_saved ?? 0}h`;
+      document.getElementById('kApproval').textContent = m.awaiting_approval ?? 0;
+      document.getElementById('kDlq').textContent = `${m.dlq_pending ?? 0} / ${m.dlq_resolved ?? 0}`;
+      document.getElementById('kBlocked').textContent = `${m.blocked_tampered_401 ?? 0} / ${m.blocked_duplicates ?? 0}`;
+      document.getElementById('kClamped').textContent = m.quotes_clamped ?? 0;
+      document.getElementById('kPipe').textContent = `Pipeline: $${Number(m.pipeline_value_usd ?? 0).toLocaleString()}`;
+
+      document.getElementById('tLeads').textContent = (d.records || []).length;
+      document.getElementById('tDlq').textContent = (d.dlq_jobs || []).length;
+      document.getElementById('tEvents').textContent = (d.events || []).length;
+
+      document.getElementById('leadsBody').innerHTML = (d.records || []).map(r => `
+        <tr>
+          <td>
+            <strong>${esc(r.company)}</strong> <span class="muted">(${esc(r.lead_id)})</span><br>
+            <span class="muted">${esc(r.client_name)} &lt;${esc(r.email)}&gt;</span><br>
+            <span class="muted">${esc(r.llm_source)} · Priority: ${esc(r.priority)}</span>
+          </td>
+          <td>
+            <strong>${esc(r.estimated_quote_usd)}</strong><br>
+            <span class="muted">Budget: ${esc(r.budget_range)}</span>
+            ${r.quote_clamped ? `<div class="clamp-tag">CLAMPED: ${esc(r.quote_reason)}</div>` : ''}
+          </td>
+          <td>
+            <span class="badge b-${esc(r.status)}">${esc(r.status)}</span>
+            <div class="muted" style="margin-top:4px">${esc(r.email_status)}</div>
+          </td>
+          <td>
+            <a class="link" href="/files/${esc(r.pdf_rel_path)}" target="_blank">Proposal PDF</a>
+            <div class="muted">${esc((r.pdf_sha256 || '').slice(0,14))}…</div>
+          </td>
+          <td class="actions-col">
+            ${r.status === 'AWAITING_APPROVAL' ? `<button class="btn-sm btn-green" onclick="callAction('/api/approve', {lead_id:'${esc(r.lead_id)}'})">Approve &amp; Send</button>` : ''}
+            ${!r.replied ? `<button class="btn-sm" onclick="callAction('/api/mark-replied', {lead_id:'${esc(r.lead_id)}'})">Mark Replied</button>` : '<span class="muted">Replied ✓</span>'}
+          </td>
+        </tr>`).join('') || '<tr><td colspan="5" class="muted">No SQL leads yet. Submit your first lead on the left.</td></tr>';
+
+      document.getElementById('dlqBody').innerHTML = (d.dlq_jobs || []).map(j => `
+        <tr>
+          <td><strong>#${esc(j.id)}</strong><div class="muted">${esc(j.job_type)}</div></td>
+          <td>${esc(j.lead_id || '-')}</td>
+          <td><span class="muted">${esc(j.error_message)}</span><div class="muted">Attempts: ${esc(j.attempts)}/${esc(j.max_attempts)}</div></td>
+          <td><span class="badge b-${esc(j.status)}">${esc(j.status)}</span></td>
+          <td>${j.status !== 'RESOLVED' ? `<button class="btn-sm btn-green" onclick="callAction('/api/dlq/replay', {job_id:${j.id}})">Replay Now</button>` : '<span class="muted">Fixed</span>'}</td>
+        </tr>`).join('') || '<tr><td colspan="5" class="muted">DLQ is empty. Click "Simulate SMTP Failure → DLQ" to test recovery.</td></tr>';
+
+      document.getElementById('eventsBody').innerHTML = (d.events || []).map(e => `
+        <tr>
+          <td class="muted">${esc((e.created_at || '').slice(11,19))}</td>
+          <td><strong>${esc(e.event_type)}</strong></td>
+          <td class="muted">${esc(e.lead_id || '-')}</td>
+          <td>${esc(e.http_status)}</td>
+          <td class="muted">${esc(e.detail)}</td>
+        </tr>`).join('') || '<tr><td colspan="5" class="muted">No events logged yet.</td></tr>';
+    }
+
+    refreshState();
+    setInterval(refreshState, 8000);
+  </script>
+</body>
+</html>
